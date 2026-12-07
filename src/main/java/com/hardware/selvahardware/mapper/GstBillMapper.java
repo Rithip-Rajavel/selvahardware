@@ -8,6 +8,7 @@ import com.hardware.selvahardware.entity.GstBill;
 import com.hardware.selvahardware.entity.GstBillItem;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -118,16 +119,16 @@ public class GstBillMapper {
 
         // Update items
         if (request.getItems() != null) {
-            // Remove existing items
-            if (existing.getItems() != null) {
+            if (existing.getItems() == null) {
+                existing.setItems(new ArrayList<>());
+            } else {
                 existing.getItems().clear();
             }
 
-            // Add new items
             List<GstBillItem> items = request.getItems().stream()
                     .map(itemRequest -> toItemEntity(itemRequest, existing))
                     .collect(Collectors.toList());
-            existing.setItems(items);
+            existing.getItems().addAll(items);
         }
     }
 
