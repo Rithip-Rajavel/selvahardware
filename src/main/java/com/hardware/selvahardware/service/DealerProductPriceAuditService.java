@@ -48,9 +48,9 @@ public class DealerProductPriceAuditService {
         Optional<DealerProductPriceAudit> latestOverall = auditRepository
                 .findTopByProductIdOrderByPurchaseDateDescCreatedAtDesc(product.getId());
 
-        BigDecimal oldPrice = latestOverall
-                .map(DealerProductPriceAudit::getNewPrice)
-                .orElse(product.getOriginalAmount());
+        BigDecimal oldPrice = product.getOriginalAmount() != null
+                ? product.getOriginalAmount()
+                : latestOverall.map(DealerProductPriceAudit::getNewPrice).orElse(null);
 
         BigDecimal priceChange = oldPrice != null ? newPrice.subtract(oldPrice) : BigDecimal.ZERO;
         boolean priceChanged = oldPrice == null || newPrice.compareTo(oldPrice) != 0;

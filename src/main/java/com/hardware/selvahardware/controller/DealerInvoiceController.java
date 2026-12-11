@@ -40,7 +40,7 @@ public class DealerInvoiceController {
     }
 
     @PostMapping
-    @Operation(summary = "Create new dealer invoice (products optional; date and total amount mandatory)")
+    @Operation(summary = "Create dealer invoice with optional product lines; total defaults to the sum of line totals")
     public ResponseEntity<ApiResponse<DealerInvoiceDto>> createInvoice(
             @Valid @RequestBody DealerInvoiceRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)

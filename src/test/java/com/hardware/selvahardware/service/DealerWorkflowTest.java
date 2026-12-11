@@ -303,6 +303,50 @@ class DealerWorkflowTest {
     }
 
     @Test
+    void createInvoiceWithItemsCalculatesTotalAndAuditsCurrentProductCost() {
+        priceAuditService.recordPriceAudit(
+                product,
+                dealers.get(dealer.getId()),
+                null,
+                null,
+                BigDecimal.ONE,
+                new BigDecimal("8.00"),
+                new BigDecimal("8.00"),
+                LocalDateTime.of(2026, 12, 8, 10, 0),
+                "Earlier purchase");
+        product.setOriginalAmount(new BigDecimal("10.00"));
+
+        DealerInvoiceItemRequest itemReq = new DealerInvoiceItemRequest();
+        itemReq.setProductId(product.getId());
+        itemReq.setQuantity(new BigDecimal("3"));
+        itemReq.setUnitPrice(new BigDecimal("12.00"));
+
+        DealerInvoiceRequest missingTotal = new DealerInvoiceRequest();
+        missingTotal.setDealerId(dealer.getId());
+        missingTotal.setInvoiceDate(LocalDateTime.of(2026, 12, 9, 10, 0));
+        assertThrows(BusinessException.class, () -> dealerInvoiceService.createInvoice(missingTotal));
+
+        DealerInvoiceRequest invoiceReq = new DealerInvoiceRequest();
+        invoiceReq.setDealerId(dealer.getId());
+        invoiceReq.setInvoiceDate(LocalDateTime.of(2026, 12, 9, 10, 0));
+        invoiceReq.setItems(List.of(itemReq));
+
+        DealerInvoiceDto created = dealerInvoiceService.createInvoice(invoiceReq);
+
+        assertEquals(new BigDecimal("36.00"), created.getTotalAmount());
+        assertEquals(1, created.getItems().size());
+        assertEquals(new BigDecimal("3"), created.getItems().get(0).getQuantity());
+        assertEquals(new BigDecimal("12.00"), created.getItems().get(0).getUnitPrice());
+        assertEquals(new BigDecimal("36.00"), created.getItems().get(0).getTotalAmount());
+        assertEquals(new BigDecimal("12.00"), products.get(product.getId()).getOriginalAmount());
+
+        ProductPurchasePriceSummaryDto summary = priceAuditService.getProductPriceSummary(product.getId());
+        assertEquals(2, summary.getPriceChangeCount());
+        assertEquals(new BigDecimal("10.00"), summary.getAudits().get(0).getOldPrice());
+        assertEquals(new BigDecimal("12.00"), summary.getAudits().get(0).getNewPrice());
+    }
+
+    @Test
     void createInvoicePaidPartiallyAddsThenSubtractsBalanceAndCreatesSeparatePaymentLog() {
         DealerInvoiceRequest req1 = new DealerInvoiceRequest();
         req1.setDealerId(dealer.getId());

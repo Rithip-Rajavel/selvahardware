@@ -93,7 +93,7 @@ public class DealerInvoiceService {
         Dealer dealer = dealerRepository.findById(request.getDealerId())
                 .orElseThrow(() -> new ResourceNotFoundException("Dealer", request.getDealerId()));
 
-        BigDecimal totalAmount = request.getTotalAmount();
+        BigDecimal totalAmount = resolveTotalAmount(request);
         BigDecimal amountPaid = resolveInitialAmountPaid(request, totalAmount);
         if (amountPaid.compareTo(totalAmount) > 0) {
             throw new BusinessException("Amount paid cannot exceed invoice total amount");
@@ -240,7 +240,7 @@ public class DealerInvoiceService {
         }
 
         BigDecimal oldTotal = invoice.getTotalAmount();
-        BigDecimal newTotal = request.getTotalAmount();
+        BigDecimal newTotal = resolveTotalAmount(request);
         if (newTotal.compareTo(invoice.getAmountPaid()) < 0) {
             throw new BusinessException("New total amount (" + newTotal + ") cannot be less than already paid amount ("
                     + invoice.getAmountPaid() + ")");
@@ -597,6 +597,20 @@ public class DealerInvoiceService {
             return totalAmount;
         }
         return BigDecimal.ZERO;
+    }
+
+    private BigDecimal resolveTotalAmount(DealerInvoiceRequest request) {
+        if (request.getTotalAmount() != null) {
+            return request.getTotalAmount();
+        }
+        if (request.getItems() == null || request.getItems().isEmpty()) {
+            throw new BusinessException("Total amount is required when no product items are supplied");
+        }
+        return request.getItems().stream()
+                .map(item -> item.getTotalAmount() != null
+                        ? item.getTotalAmount()
+                        : item.getUnitPrice().multiply(item.getQuantity()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private DealerInvoiceStatus resolveStatus(BigDecimal totalAmount, BigDecimal amountPaid, BigDecimal balance) {

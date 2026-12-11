@@ -27,7 +27,6 @@ public class DealerInvoiceRequest {
     @JsonDeserialize(using = FlexibleLocalDateTimeDeserializer.class)
     private LocalDateTime dueDate;
 
-    @NotNull(message = "Total amount is required")
     @DecimalMin(value = "0.00", message = "Total amount cannot be negative")
     private BigDecimal totalAmount;
 

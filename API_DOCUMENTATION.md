@@ -10,9 +10,10 @@
 7. [Overdue Bills](#overdue-bills)
 8. [Contractor Management](#contractor-management)
 9. [Payments](#payments)
-10. [Products](#products)
-11. [Commissions](#commissions)
-12. [Reports](#reports)
+10. [Dealer Invoices](#dealer-invoices)
+11. [Products](#products)
+12. [Commissions](#commissions)
+13. [Reports](#reports)
 
 ---
 
@@ -603,6 +604,34 @@ POST /api/payments
 ```http
 GET /api/payments/customer/{customerId}
 ```
+
+---
+
+## Dealer Invoices
+
+### Create a Dealer Invoice
+```http
+POST /api/dealer-invoices
+```
+
+Product lines can be supplied when creating the invoice. Each line requires a product ID, quantity, and unit price. The line total defaults to `quantity * unitPrice`; the invoice total defaults to the sum of line totals when `totalAmount` is omitted. If supplied, `totalAmount` can include invoice-level adjustments such as taxes or discounts. The API compares the purchase unit price with the product's current cost price (`originalAmount`), records old and new prices in the dealer product price audit, and updates the product's current cost price.
+
+**Request:**
+```json
+{
+  "dealerId": "550e8400-e29b-41d4-a716-446655440010",
+  "invoiceDate": "2026-12-09",
+  "items": [
+    {
+      "productId": "550e8400-e29b-41d4-a716-446655440011",
+      "quantity": 3,
+      "unitPrice": 12.00
+    }
+  ]
+}
+```
+
+Each created invoice response includes `items` with `quantity`, `unitPrice`, `previousPrice`, and `totalAmount`. If no product lines are provided, `totalAmount` remains required.
 
 ---
 
