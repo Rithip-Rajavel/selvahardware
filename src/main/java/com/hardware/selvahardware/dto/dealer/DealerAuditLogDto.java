@@ -22,6 +22,7 @@ public class DealerAuditLogDto {
     private BigDecimal amount;
     private BigDecimal balanceBefore;
     private BigDecimal balanceAfter;
+    private BigDecimal runningBalance;
     private String paymentMethod;
     private String involvedDetails;
     private LocalDateTime eventDate;

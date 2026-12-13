@@ -19,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -117,16 +119,45 @@ public class DealerService {
 
     @Transactional(readOnly = true)
     public List<DealerAuditLogDto> getDealerAuditLogs(UUID dealerId, DealerAuditActionType actionType) {
-        if (!dealerRepository.existsById(dealerId)) {
-            throw new ResourceNotFoundException("Dealer", dealerId);
-        }
-        List<DealerAuditLog> logs = actionType != null
-                ? dealerAuditLogRepository.findByDealerIdAndActionTypeOrderByEventDateDescCreatedAtDesc(dealerId, actionType)
-                : dealerAuditLogRepository.findByDealerIdOrderByEventDateDescCreatedAtDesc(dealerId);
+        Dealer dealer = dealerRepository.findById(dealerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Dealer", dealerId));
+        List<DealerAuditLog> logs = dealerAuditLogRepository.findByDealerIdOrderByEventDateDescCreatedAtDesc(dealerId);
 
-        return logs.stream()
-                .map(dealerMapper::toAuditLogDto)
-                .collect(Collectors.toList());
+        List<DealerAuditLog> chronologicalLogs = new ArrayList<>(logs);
+        Collections.reverse(chronologicalLogs);
+
+        BigDecimal totalDelta = chronologicalLogs.stream()
+                .map(this::getBalanceDelta)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal runningBalance = dealer.getBalance().subtract(totalDelta);
+        List<DealerAuditLogDto> ledger = new ArrayList<>(chronologicalLogs.size());
+
+        for (DealerAuditLog log : chronologicalLogs) {
+            runningBalance = runningBalance.add(getBalanceDelta(log));
+            DealerAuditLogDto entry = dealerMapper.toAuditLogDto(log);
+            entry.setRunningBalance(runningBalance);
+            ledger.add(entry);
+        }
+
+        Collections.reverse(ledger);
+        return actionType == null
+                ? ledger
+                : ledger.stream()
+                        .filter(entry -> entry.getActionType() == actionType)
+                        .collect(Collectors.toList());
+    }
+
+    private BigDecimal getBalanceDelta(DealerAuditLog log) {
+        if (log.getBalanceBefore() != null && log.getBalanceAfter() != null) {
+            return log.getBalanceAfter().subtract(log.getBalanceBefore());
+        }
+
+        BigDecimal amount = log.getAmount() != null ? log.getAmount() : BigDecimal.ZERO;
+        if (log.getActionType() == DealerAuditActionType.PAYMENT_MADE
+                || log.getActionType() == DealerAuditActionType.INVOICE_CANCELLED) {
+            return amount.abs().negate();
+        }
+        return amount;
     }
 
     @Transactional(readOnly = true)
